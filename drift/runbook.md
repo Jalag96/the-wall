@@ -377,3 +377,92 @@ Webbapplikationen ska vara tillgänglig via HTTPS och databasens PVC ska fortfar
 ROUTE:
 
 <ROUTE-ADRESS>
+
+## 11. BACKUP OCH ÅTERSTÄLLNING
+
+### 11.1 Skapa en databasbackup
+
+Från projektets rotkatalog körs:
+
+./scripts/backup-db.sh
+
+Skriptet använder pg_dump för att exportera hela PostgreSQL-databasen.
+
+Backupfilen sparas lokalt i katalogen:
+
+~/the-wall/backups/
+
+Kontrollera att backupfilen har skapats:
+
+ls -lh ~/the-wall/backups/
+
+Backupen ska kopieras till en separat och säker lagringsplats. Att filen ligger utanför databasens PVC innebär inte att den är skyddad om den lokala maskinen går förlorad.
+
+### 11.2 Återställa en databasbackup
+
+Återställning ska göras till en befintlig men tom databas. Databasen får inte innehålla befintliga tabeller eller data.
+
+Gå till backupkatalogen:
+
+cd ~/the-wall/backups
+
+Kontrollera vilken backupfil som ska användas:
+
+ls -lh
+
+Importera hela SQL-backupen:
+
+oc exec -i deployment/wall-db -- \
+psql -v ON_ERROR_STOP=1 -U walluser -d walldb < BACKUPFIL.sql
+
+Byt BACKUPFIL.sql mot den valda backupfilens namn.
+
+Flaggan ON_ERROR_STOP=1 gör att importen avbryts om ett SQL-fel uppstår.
+
+### 11.3 Verifiera återställningen
+
+Kontrollera att tabellen har skapats:
+
+oc exec deployment/wall-db -- \
+psql -U walluser -d walldb -c '\dt'
+
+Kontrollera att meddelandena har återställts:
+
+oc exec deployment/wall-db -- \
+psql -U walluser -d walldb -c 'SELECT COUNT(*) FROM messages;'
+
+Kontrollera att ID-sekvensen fungerar genom att skapa ett nytt meddelande:
+
+oc exec deployment/wall-db -- \
+psql -U walluser -d walldb -c \
+"INSERT INTO messages (author, message) VALUES ('RestoreTest', 'Test efter återställning') RETURNING id, author, message;"
+
+PostgreSQL ska automatiskt tilldela nästa lediga ID.
+
+### 11.4 Separat test av återställning
+
+För att verifiera återställningen utan att påverka produktionsdatabasen kan en separat testdatabas skapas i PostgreSQL-instansen.
+
+Exempel:
+
+oc exec deployment/wall-db -- \
+psql -U postgres -d postgres -c \
+"CREATE DATABASE walldb_restore_test OWNER walluser;"
+
+Databasen skapas med den administrativa rollen `postgres`, eftersom applikationens användare `walluser` saknar behörigheten CREATEDB.
+
+Kontrollera att testdatabasen är tom:
+
+oc exec deployment/wall-db -- \
+psql -U walluser -d walldb_restore_test -c '\dt'
+
+Importera backupen till testdatabasen:
+
+oc exec -i deployment/wall-db -- \
+psql -v ON_ERROR_STOP=1 -U walluser -d walldb_restore_test < BACKUPFIL.sql
+
+Verifiera tabeller, meddelanden och ID-sekvens enligt avsnitt 11.3.
+
+Testdatabasen ska hållas separat från produktionsdatabasen och tas bort när testet är avslutat.
+
+**Viktigt: Testdatabasen i detta exempel ligger fortfarande i samma PostgreSQL-instans och på samma PVC som produktionsdatabasen. Den är därför isolerad på databasnivå, men inte en separat fysisk backupmiljö.

@@ -1,93 +1,106 @@
+
 # Verifieringsprotokoll – The Wall
 
 **Projekt:** The Wall  
-**Miljö:** OKD 4.22  
 **Namespace:** student-jacob-lagstrom-lerniastudent-se  
 **Repository:** https://github.com/Jalag96/the-wall  
-**Senast uppdaterad:** 2026-11-18
+**Senast uppdaterad:** 2026-11-28
 
-## Syfte
+## 1. Syfte
 
-Detta protokoll dokumenterar verifieringen av projektets funktionella krav
-(A–H) och verifieringstester (V1–V10).
+Detta dokument sammanfattar verifieringen av projektets funktionella krav (A–H) och tester (V1–V11).
 
-Varje test ska innehålla:
-- Krav- eller test-ID.
-- Datum och tid.
-- Kommando eller testmetod.
-- Förväntat resultat.
-- Faktiskt resultat.
-- Referens till sparat bevis.
-- Status.
+Syftet är att ge en överblick över vilka delar av applikationen som har testats och verifierats. Detaljerade testresultat, kommandon och terminalutskrifter finns sparade i respektive bevismapp under tester/bevis/.
 
 Status anges som:
-- Ej testad
-- Godkänd
-- Underkänd
-- Behöver kompletteras
+
+- **Prövad** – testet har genomförts med förväntat resultat.
+- **Underkänd** – testet har inte uppnått förväntat resultat.
+- **Ej testad** – testet har inte genomförts.
 
 ---
 
-## Krav B – Route, TLS och nätverksisolering
+## 2. Sammanfattning av funktionella krav
 
-### B1 – HTTPS och TLS
-
-| Fält | Resultat |
-|---|---|
-| Datum | 2026-11-18 |
-| Testmetod | curl mot HTTPS-Route |
-| Kommando | `curl -sS -o /dev/null -w "HTTPS status: %{http_code}\n" "https://$ROUTE"` |
-| Förväntat | HTTP 200 |
-| Faktiskt | HTTP 200 |
-| Bevis | `bevis/B-route-tls-redirect.txt` |
-| Status | Godkänd |
-
-### B2 – HTTP omdirigeras till HTTPS
-
-| Fält | Resultat |
-|---|---|
-| Datum | 2026-11-18 |
-| Testmetod | curl mot HTTP-Route |
-| Förväntat | Redirect till HTTPS |
-| Faktiskt | HTTP 302, Location pekar på HTTPS |
-| Slutresultat | HTTPS, HTTP 200 |
-| Bevis | `bevis/B-route-tls-redirect.txt` |
-| Status | Godkänd |
-
-### B3 – NetworkPolicy tillåter webbapplikationens databasanslutning
-
-| Fält | Resultat |
-|---|---|
-| Datum | Ej testad |
-| Testmetod | Ej genomförd |
-| Förväntat | wall-web kan ansluta till wall-db på TCP 5432 |
-| Faktiskt | Ej testat |
-| Bevis | Saknas |
-| Status | Ej testad |
-
-### B4 – NetworkPolicy blockerar obehörig klient
-
-| Fält | Resultat |
-|---|---|
-| Datum | Ej testad |
-| Testmetod | Ej genomförd |
-| Förväntat | Pod utan tillåten etikett kan inte ansluta till wall-db på TCP 5432 |
-| Faktiskt | Ej testat |
-| Bevis | Saknas |
-| Status | Ej testad |
+| Krav | Område | Status |
+|---|---|---|
+| A | Container image och reproducerbar deployment | Prövad |
+| B | Route, TLS och nätverksisolering | Prövad |
+| C | Konfiguration, secrets och säkerhet | Prövad |
+| D | Persistent storage och databas | Prövad |
+| E | Probes, resurser och autoskalning | Prövad |
+| F | Versionshantering, rollout och rollback | Prövad |
+| G | Incidenthantering | Prövad |
+| H | Runbook och återskapande av miljön | Prövad |
 
 ---
 
-## Övriga krav och verifieringstester
+## 3. Sammanfattning av verifieringstester
 
-A – Container image och reproducerbar deployment: Ej dokumenterad  
-B – Route, TLS och nätverksisolering: Pågår  
-C – Konfiguration, secrets och säkerhet: Ej dokumenterad  
-D – Persistent storage och databas: Ej dokumenterad  
-E – Probes, resurser och autoskalning: Ej dokumenterad  
-F – Versionshantering, rollout och rollback: Ej dokumenterad  
-G – Incidenthantering: Ej dokumenterad  
-H – Runbook och återskapande: Ej dokumenterad  
+| Test | Område | Status |
+|---|---|---|
+| V1 | Bygge och uppstart | Prövad |
+| V2 | Containerkonfiguration | Prövad |
+| V3 | Databas och persistens | Prövad |
+| V4 | Nätverk och kommunikation | Prövad |
+| V5 | Säkerhet och behörigheter | Prövad |
+| V6 | Probes och resurshantering | Prövad |
+| V7 | Autoskalning | Prövad |
+| V8 | Belastningstest | Prövad |
+| V9 | Felsökning och återställning | Prövad |
+| V10 | Persistens efter omstart och återskapande | Prövad |
+| V11 | Backup och fullständig databasåterställning | Prövad |
 
-V1–V10: Ej dokumenterade.
+---
+
+## 4. Kompletterande information om verifieringen
+
+### 4.1 Route, TLS och nätverksisolering
+
+Applikationen har verifierats via HTTPS. HTTP-trafik omdirigeras till HTTPS.
+
+NetworkPolicy har verifierats genom tester av tillåten och blockerad trafik till databasen.
+
+### 4.2 Databas och persistent lagring
+
+Databasens funktion och persistens har verifierats. Sparade meddelanden finns kvar efter att databaspodden ersatts och applikationens resurser återskapats med den befintliga PVC:n.
+
+### 4.3 Probes och autoskalning
+
+Applikationens startup-, readiness- och liveness-probes har verifierats. Resursförfrågningar, resursbegränsningar och HPA har testats.
+
+### 4.4 Felsökning och återställning
+
+Felsökningsmoment och rollback har genomförts. Miljön har även återskapats med en ny tom persistent volym.
+
+### 4.5 Backup och databasåterställning
+
+En fullständig PostgreSQL-backup har skapats med pg_dump genom projektets backupskript.
+
+Backupen har importerats till en separat tom testdatabas med psql. Tabellstrukturen och 13 befintliga meddelanden återställdes. Ett nytt meddelande kunde därefter skapas med automatiskt tilldelat ID 14, vilket verifierade att ID-sekvensen fungerade efter återställningen.
+
+---
+
+## 5. Bevis och dokumentation
+
+Detaljerade testresultat och tillhörande terminalutskrifter finns i projektets beviskatalog:
+
+tester/bevis/
+
+Ytterligare dokumentation finns i:
+
+- README.md – projektöversikt, installation och användning.
+- drift/runbook.md – driftsättning, underhåll, felsökning och återställning.
+- manifests/ – Kubernetes- och OpenShift-manifest.
+- scripts/ – automatiserade skript för driftsättning, backup, belastningstest och borttagning.
+
+---
+
+## 6. Slutsats
+
+Samtliga funktionella krav A–H och verifieringstester V1–V11 har genomförts med godkänt resultat.
+
+Verifieringen visar att The Wall kan byggas, driftsättas, användas, felsökas och återskapas i OKD-miljön. Databasens persistens samt backup och fullständig återställning har också verifierats.
+
+Projektets dokumentation och sparade testbevis ger underlag för att förstå, driftsätta och underhålla lösningen.
 

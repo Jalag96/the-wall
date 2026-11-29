@@ -37,7 +37,7 @@ För att installera applikationen behövs:
 Databasens inställningar finns i manifests/wall-configmap.yaml.
 
 Databasens användarnamn och lösenord lagras i en Secret. Logga först in på OpenShift och välj rätt projekt:
-oc login
+oc login https://api.okd.cloud2.se:6443
 oc project student-jacob-lagstrom-lerniastudent-se
 
 
@@ -53,11 +53,12 @@ Secret ska inte publiceras i Git. Se till att lösenordet inte skrivs ut eller d
 ## 4. Bygg containerimagen
 
 Gå till app-katalogen:
-cd app
+cd ~/the-wall/app
 
 Bygg och publicera imagen:
 podman build -t docker.io/jalag004/the-wall:v2 -f Containerfile .
-podman push docker.io/jalag004/the-wall:v2
+podman login docker.io
+podman push docker.io/jalag004/the-wall:v2 *Skapa gärna en ny tagg, ex v3*
 
 
 Gå tillbaka till projektets rotkatalog:
@@ -81,13 +82,17 @@ Skriptet skapar eller uppdaterar applikationens resurser. Om databasens PVC sakn
 
 Kontrollera att applikationens resurser har startat:
 oc get pods
+oc get deployments
 oc get services
 oc get routes
+oc get pvc
+oc get hpa
 
 Applikationens adress visas med:
 oc get route wall
 
-Öppna adressen via HTTPS för att kontrollera att webbapplikationen fungerar.
+Öppna adressen via HTTPS för att kontrollera att webbapplikationen fungerar eller använd curl:
+curl -i https://DIN-ROUTE/
 
 Kontrollera även applikationens health-endpoint: curl -i https://DIN-ROUTE/health
 Ett fungerande svar ska ge HTTP 200 OK.
@@ -95,37 +100,58 @@ Ett fungerande svar ska ge HTTP 200 OK.
 ## 7. Backup
 
 Skapa en databasbackup med:
+
 ./scripts/backup-db.sh
 
-Backupfilerna sparas lokalt i katalogen backups/, utanför OpenShift-volymen.
+Backupfilerna sparas lokalt i katalogen backups/.
 
-Det är viktigt att spara backupfilerna på en säker plats eftersom de inte automatiskt skyddas av databasens PVC.
+Backupfilerna skyddas inte automatiskt om den lokala maskinen eller katalogen går förlorad. Kopiera därför backupfilerna till en separat och säker lagringsplats.
 
 ## 7.1. Återställa en backupdatabas
 
-Om databasen behöver återställas kan en tidigare backup importeras till databasen.
+Om databasen behöver återställas kan en tidigare SQL-backup importeras med PostgreSQL-kommandot psql.
 
-Återställningen förutsätter att databasen och tabellen messages redan finns. Importen nedan återställer meddelandedata, inte hela databasschemat.
+Återställningen omfattar hela databasen, inklusive tabellstruktur, meddelanden och ID-sekvens. Måldatabasen måste finnas och vara tom innan importen genomförs.
 
-Gå till katalogen med backupfilerna:
+### Steg 1 – Gå till backupkatalogen
+
 cd ~/the-wall/backups
 
+### Steg 2 – Kontrollera tillgängliga backupfiler
 
-Importera backupfilen. Byt BACKUPFIL.sql till namnet på den backup du vill använda:
-sed -n '/^COPY public\.messages /,/^\\\.$/p' BACKUPFIL.sql | oc exec -i deployment/wall-db -- sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRESQL_USER" -d "$POSTGRESQL_DATABASE"'
+ls -lh
 
-Efter importen behöver PostgreSQLs ID-räknare synkroniseras med de återställda meddelandena. Annars kan databasen försöka tilldela ett ID som redan används när ett nytt meddelande skapas.
+Välj den backupfil du vill återställa.
 
-Kör:
-oc exec deployment/wall-db -- psql -U walluser -d walldb -c "SELECT setval(pg_get_serial_sequence('messages', 'id'), COALESCE(MAX(id), 1), MAX(id) IS NOT NULL) FROM messages;"
+### Steg 3 – Importera backupen
 
-När importen och synkroniseringen är klar finns de tidigare meddelandena tillgängliga i webbapplikationen igen, och nya meddelanden kan skapas utan ID-konflikter.
+Ersätt BACKUPFIL.sql med namnet på backupfilen:
 
-Observera:
-- Återställningen ska göras till en ny eller tom databas.
-- Kontrollera alltid att du väljer rätt backupfil.
-- Kontrollera att databasen och tabellen messages finns innan importen.
-- Importera inte en backup ovanpå befintliga meddelanden om du inte avsiktligt vill riskera dubbletter.
+oc exec -i deployment/wall-db -- \
+  psql -v ON_ERROR_STOP=1 -U walluser -d walldb < BACKUPFIL.sql
+
+Kommandot skickar SQL-backupen till PostgreSQL och avbryter importen om ett SQL-fel uppstår.
+
+### Steg 4 – Verifiera återställningen
+
+Kontrollera att tabellen finns:
+
+oc exec deployment/wall-db -- \
+  psql -U walluser -d walldb -c '\dt'
+
+Kontrollera antalet återställda meddelanden:
+
+oc exec deployment/wall-db -- \
+  psql -U walluser -d walldb -c 'SELECT COUNT(*) FROM messages;'
+
+Skapa även ett nytt testmeddelande och kontrollera att PostgreSQL automatiskt tilldelar nästa ID.
+
+  Observera:
+- Måldatabasen ska vara tom och sakna befintliga tabeller innan importen.
+- Kontrollera alltid att du väljer rätt backupfil och måldatabas.
+- Importera inte backupen ovanpå befintliga tabeller.
+- ID-sekvensen återställs från SQL-backupen. Manuell synkronisering med `setval()` ska normalt inte behövas.
+- Backupfiler ska förvaras på en separat och säker plats.
 
 ## 7.2. Byta databaslösenord
 
@@ -134,9 +160,9 @@ Om databasens lösenord ska bytas behöver det uppdateras på två ställen: i K
 1. Uppdatera Secret:
 
 oc create secret generic wall-secret \
-  --from-literal=DB_USER=walluser \
-  --from-literal=DB_PASSWORD='LÖSENORD' \
-  --dry-run=client -o yaml | oc apply -f -
+--from-literal=DB_USER=walluser \
+--from-literal=DB_PASSWORD='LÖSENORD' \
+--dry-run=client -o yaml | oc apply -f -
 
 
 Detta uppdaterar lösenordet i wall-secret. Webbapplikationen använder värdet för att ansluta till databasen.

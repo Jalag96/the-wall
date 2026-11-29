@@ -1,0 +1,30 @@
+# V11 – Backup och återställning av PostgreSQL
+
+2026-11-28
+
+## Syfte
+
+Verifiera att en fullständig PostgreSQL-backup kan skapas och återställas till en separat databas, inklusive tabellstruktur, befintliga meddelanden och ID-sekvens.
+
+## Genomförande
+
+1. Backup skapades med projektets skript `./scripts/backup-db.sh`.
+2. Backupfilen `walldb-20261128-103524.sql` valdes för testet.
+3. En separat testdatabas skapades med namnet `walldb_restore_test`.
+4. Databasbackupen importerades med `psql` och flaggan `ON_ERROR_STOP=1`.
+5. Tabellstruktur och antal meddelanden kontrollerades.
+6. Ett nytt testmeddelande infogades för att verifiera att tabell och ID-sekvens fungerade efter återställningen.
+
+## Resultat
+
+- Återställningen genomfördes utan SQL-fel.
+- Tabellen `messages` återskapades.
+- 13 befintliga meddelanden återställdes.
+- ID-sekvensen återställdes korrekt.
+- Ett nytt meddelande kunde infogas och fick ID 14.
+
+## Slutsats
+
+Backup- och återställningsförfarandet fungerade som förväntat. Testet visade att en fullständig SQL-dump kan användas för att återställa både databasens struktur och innehåll.
+
+Testet genomfördes i en separat databas på samma PostgreSQL-instans och PVC. Det verifierar därför återställningsförfarandet, men inte en fullständig katastrofåterställning till en separat miljö.
