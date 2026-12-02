@@ -26,7 +26,7 @@ Följande filer finns i katalogen app/:
 ## 2. Förutsättningar
 
 För att installera applikationen behövs:
-- Tillgång till OpenShift-projektet.
+- Tillgång till OpenShift-projektet och behörighet att använda projektet.
 - oc CLI installerat.
 - En aktiv inloggning till OpenShift.
 - En fungerande StorageClass för databasens lagring.
@@ -37,8 +37,7 @@ För att installera applikationen behövs:
 Databasens inställningar finns i manifests/wall-configmap.yaml.
 
 Databasens användarnamn och lösenord lagras i en Secret. Logga först in på OpenShift och välj rätt projekt:
-oc login https://api.okd.cloud2.se:6443
-oc project student-jacob-lagstrom-lerniastudent-se
+oc project "ditt-project"
 
 
 Skapa sedan Secret innan installationen:
