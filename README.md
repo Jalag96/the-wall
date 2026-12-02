@@ -57,7 +57,7 @@ cd ~/the-wall/app
 Bygg och publicera imagen:
 podman build -t docker.io/jalag004/the-wall:v2 -f Containerfile .
 podman login docker.io
-podman push docker.io/jalag004/the-wall:v2 *Skapa gärna en ny tagg, ex v3*
+podman push docker.io/jalag004/the-wall:v2 (*Skapa gärna en ny tagg, ex v3*)
 
 
 Gå tillbaka till projektets rotkatalog:
@@ -66,8 +66,7 @@ cd ~/the-wall
 
 ## 5. Installera The Wall
 
-Kontrollera att du står i projektets rotkatalog och att rätt OpenShift-projekt är valt:
-oc project
+Kontrollera att du står i projektets rotkatalog.
 
 Gör installationsskriptet körbart:
 chmod +x scripts/deploy.sh
