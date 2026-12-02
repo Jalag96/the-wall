@@ -46,8 +46,10 @@ oc create secret generic wall-secret \
   --from-literal=DB_PASSWORD='DITT_LÖSENORD' \
   --dry-run=client -o yaml | oc apply -f -
 
-Använd ett eget lösenord. Om Secret redan finns uppdateras den med de nya värdena.
-Secret ska inte publiceras i Git. Se till att lösenordet inte skrivs ut eller delas i dokumentation.
+Ersätt DITT_LÖSENORD med ett eget lösenord. Samma databasuppgifter måste användas vid konfigureringen av PostgreSQL.
+Om Secret redan finns uppdateras den med de nya värdena. 
+Publicera aldrig lösenordet i Git eller i projektets dokumentation.
+Se till att lösenordet inte skrivs ut eller delas i dokumentation.
 
 ## 4. Bygg containerimagen
 
